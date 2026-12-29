@@ -1,0 +1,149 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "system_detect_os",
+      "description": "Report platform, OS release, architecture, and WSL information.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "anonymize": {
+            "type": "boolean",
+            "description": "Omit identifying host details where supported.",
+            "default": false
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "system_detect_python",
+      "description": "Report the Python interpreter, environment, and package manager details.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "system_detect_tools",
+      "description": "Check selected command-line tools on PATH and query their versions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Executable names to check. An empty list selects the built-in defaults.",
+            "default": []
+          },
+          "timeout": {
+            "type": "integer",
+            "description": "Timeout in seconds.",
+            "default": 5
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "system_get_env",
+      "description": "Read only the specified environment variables. Avoid requesting credentials.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of specific non-secret variables to read."
+          },
+          "anonymize_paths": {
+            "type": "boolean",
+            "description": "Mask part of the username in returned values. Other sensitive text remains visible.",
+            "default": false
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "system_test_network",
+      "description": "Test DNS resolution and TCP connectivity for the requested hostnames.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hostnames without URL schemes or paths.",
+            "default": [
+              "github.com",
+              "pypi.org",
+              "npmjs.com"
+            ]
+          },
+          "timeout": {
+            "type": "integer",
+            "description": "Timeout in seconds.",
+            "default": 3
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "system_recommend_commands",
+      "description": "Suggest commands for the detected operating system without executing them.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "One of install Python package, list processes, clear cache, or start service."
+          },
+          "context": {
+            "type": "object",
+            "description": "Optional details such as package_name or service_name.",
+            "properties": {
+              "language": {
+                "type": "string"
+              },
+              "framework": {
+                "type": "string"
+              },
+              "package_name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "task"
+        ]
+      }
+    }
+  }
+]

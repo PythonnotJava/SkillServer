@@ -1,78 +1,44 @@
-# Schedule — Task Planning Skill
+---
+name: schedule-skill
+description: Maintain a project backlog in SCHEDULE.md. Use for prioritizing tasks, resuming work from a checklist, recording completions, reviewing progress, or archiving old entries.
+---
 
-> Prevents tasks from being forgotten in long conversations. Maintains a persistent SCHEDULE.md to manage tasks by priority and order.
+# Project task planning
 
-## Core Behaviors
+Use this skill when the user wants a persistent Markdown plan. Calendar events, timed reminders, and recurring jobs require a separate scheduler.
 
-### 1. At Session Start
+## Read the plan
 
-Every time a new session begins or a conversation history is loaded, the **first step** must call `schedule_load` to read the current plan. Create the file if it does not exist. After reading, briefly report:
-- Number of pending tasks and the highest-priority task
-- The most recently completed task
-- Suggested focus for this session
-
-### 2. During Work
-
-**Before any action**, confirm which task in SCHEDULE it corresponds to. If it is a new task:
-- Immediately call `schedule_add_task` to insert it at the appropriate position
-- Explain to the user the reason for insertion and the priority rationale
-
-**After completing a task**, immediately call `schedule_complete` to check it off and briefly describe what was done.
-
-### 3. Mid-Session Task Insertion
-
-When the user raises a new request mid-conversation:
-1. Assess priority (P0 / P1 / P2)
-2. Assess dependencies against existing tasks
-3. Call `schedule_add_task` to insert it in the appropriate priority section
-4. Inform the user: "Added 'xxx' to the plan at P1, after yyy"
-
-### 4. Anti-Forgetting Check
-
-After every 3 tool calls (or after each long LLM response), internally verify:
-- Has the current task drifted from the SCHEDULE goal?
-- Is any higher-priority task being neglected?
-- If so, proactively remind the user
-
-### 5. Progress Reports
-
-Call `schedule_review` to output progress when any of the following occurs:
-- The user asks "how's it going?" / "where are we?"
-- A P0 task is completed
-- More than 5 conversation turns have passed without a report
-
-## Priority Rules
-
-| Level | Marker | Meaning | Handling |
-|-------|--------|---------|----------|
-| P0 | 🔴 | Blocking / Urgent | Handle immediately, no interruptions |
-| P1 | 🟡 | Important but not urgent | Execute in order after current P0 is done |
-| P2 | 🟢 | General / Deferrable | Do when free, do not proactively mention |
-| Done | ✅ | Completed | Archive at bottom, keep the record |
-
-## SCHEDULE.md Format
+Use `schedule_load` with the same project-relative `path` throughout the task. The default is `SCHEDULE.md`. Loading a missing file **creates it**, so check for an existing plan first when the request is read-only. The runtime expects this structure.
 
 ```markdown
 # Work Plan
-> Last updated: 2026-06-09 20:45
 
 ## 🔴 P0 - Urgent
-- [ ] Task description `#tag` — notes
-- [ ] Another task
+- [ ] Restore the failing build
 
 ## 🟡 P1 - Important
-- [ ] Task three `#feature`
+- [ ] Add a regression test
 
 ## 🟢 P2 - General
-- [ ] Task four
+- [ ] Update the example
 
 ## ✅ Done
-- [x] Completed task — finished 2026-06-09
+- [x] Reproduce the failure
 ```
 
-## Boundaries
+The executor rebuilds these sections on write. If a plan contains custom headings, nested lists, or free-form notes, edit the Markdown directly to preserve them. Keep the user's priority and ordering unless asked to reprioritize.
 
-- Do not record conversation content or technical details in SCHEDULE.md — only task names and brief notes
-- Priority is ultimately decided by the user; the model only suggests
-- A single SCHEDULE.md retains at most 50 completed records; older entries are automatically archived when exceeded
-- Do not alter the format style of a user-created schedule file — operate only within its existing structure
+## Change only the requested tasks
+
+| Intent | Tool | Details |
+| --- | --- | --- |
+| Add | `schedule_add_task` | Supply `task` and `priority`. Optional `after` locates a task in the same section. Use `tags` and `note` for context. |
+| Revise or move | `schedule_update` | Set `task_match` and the changed fields among `new_text`, `new_priority`, and `new_note`. |
+| Finish | `schedule_complete` | Set `task_match` and a short `summary` of the verified result. |
+| Summarize | `schedule_review` | Report open work by priority, completed work, and the next actionable task. |
+| Archive | `schedule_archive` | Move dated completions older than `days` (default 7) to the adjacent `SCHEDULE_ARCHIVE.md`. Leave undated entries in place. |
+
+Match by a distinctive substring. If several items match, resolve the ambiguity before writing. After a change, reload the plan and confirm the intended item changed once. Keep blocked work open and record the dependency in its note.
+
+The bundled [ScheduleExecutor](runtime/schedule_executor.py) accepts the function names in [tools.json](tools.json) and returns a JSON string. If the host has no executor, apply the same changes directly to the plan.

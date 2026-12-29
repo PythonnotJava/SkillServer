@@ -1,7 +1,5 @@
-"""
-Gurobi Matrix API (MVar) 模板。
-高效构造大规模线性代数风格模型。
-"""
+"""Examples of matrix variables in linear, integer, and portfolio models."""
+
 import numpy as np
 from scipy import sparse
 import gurobipy as gp
@@ -15,13 +13,14 @@ def matrix_lp():
         s.t. A x <= b
              x >= 0
     """
-    # 5 变量, 3 约束
     c = np.array([3, 2, 5, 4, 1])
-    A = sparse.csr_matrix([
-        [1, 2, 3, 1, 0],
-        [2, 1, 1, 4, 2],
-        [1, 0, 2, 1, 3],
-    ])
+    A = sparse.csr_matrix(
+        [
+            [1, 2, 3, 1, 0],
+            [2, 1, 1, 4, 2],
+            [1, 0, 2, 1, 3],
+        ]
+    )
     b = np.array([10, 15, 12])
 
     m = gp.Model("matrix_lp")
@@ -35,32 +34,26 @@ def matrix_lp():
 
 
 def nqueens(n=8):
-    """N 皇后: 放置 n 个皇后互不攻击"""
+    """Place non-attacking queens on an n by n board."""
     m = gp.Model("nqueens")
     X = m.addMVar((n, n), vtype=GRB.BINARY, name="Q")
 
     m.setObjective(X.sum(), GRB.MAXIMIZE)
 
-    # 每行、每列至多一个
     m.addConstr(X.sum(axis=1) <= 1, name="row")
     m.addConstr(X.sum(axis=0) <= 1, name="col")
 
-    # 对角线
     for k in range(-(n - 1), n):
-        # 主对角
-        diag_idx = [(i, i + k) for i in range(n)
-                    if 0 <= i + k < n]
+        diag_idx = [(i, i + k) for i in range(n) if 0 <= i + k < n]
         if len(diag_idx) > 1:
             m.addConstr(gp.quicksum(X[i, j] for i, j in diag_idx) <= 1)
-        # 反对角
-        anti_idx = [(i, n - 1 - i + k) for i in range(n)
-                    if 0 <= n - 1 - i + k < n]
+        anti_idx = [(i, n - 1 - i + k) for i in range(n) if 0 <= n - 1 - i + k < n]
         if len(anti_idx) > 1:
             m.addConstr(gp.quicksum(X[i, j] for i, j in anti_idx) <= 1)
 
     m.optimize()
 
-    print(f"放置 {int(m.ObjVal)} 个皇后:")
+    print(f"Placed {int(m.ObjVal)} queens:")
     board = X.X
     for i in range(n):
         row = ""
@@ -70,11 +63,9 @@ def nqueens(n=8):
 
 
 def portfolio_mvar():
-    """Matrix 版投资组合"""
     np.random.seed(0)
     n = 5
     mu = np.random.rand(n) * 0.1 + 0.02
-    # 随机生成 PSD 协方差
     L = np.random.randn(n, n) * 0.1
     Sigma = L @ L.T + np.eye(n) * 0.001
 

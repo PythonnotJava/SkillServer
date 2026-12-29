@@ -3,13 +3,13 @@
     "type": "function",
     "function": {
       "name": "schedule_load",
-      "description": "加载并解析 SCHEDULE.md 文件。如果文件不存在则创建模板。返回当前所有任务的结构化数据。",
+      "description": "Read the project plan and task counts, creating a blank plan if the file is missing.",
       "parameters": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "计划文件路径，默认为工作目录下的 SCHEDULE.md",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },
@@ -21,39 +21,48 @@
     "type": "function",
     "function": {
       "name": "schedule_add_task",
-      "description": "向计划中添加新任务。自动插入到指定优先级区域的合适位置。",
+      "description": "Add an open task to a priority section, optionally after an existing item.",
       "parameters": {
         "type": "object",
         "properties": {
           "task": {
             "type": "string",
-            "description": "任务描述文本"
+            "description": "Task description without a checkbox."
           },
           "priority": {
             "type": "string",
-            "enum": ["P0", "P1", "P2"],
-            "description": "优先级: P0=紧急阻塞, P1=重要, P2=一般"
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ],
+            "description": "P0 for urgent, P1 for important, or P2 for general work."
           },
           "after": {
             "type": "string",
-            "description": "插入到哪个任务之后（任务文本的前缀匹配）。留空则追加到该优先级末尾。"
+            "description": "Substring of the preceding task in the same priority section."
           },
           "tags": {
             "type": "array",
-            "items": { "type": "string" },
-            "description": "标签列表，如 ['feature', 'bugfix']"
+            "items": {
+              "type": "string"
+            },
+            "description": "Short labels for the task."
           },
           "note": {
             "type": "string",
-            "description": "简要备注"
+            "description": "Additional context or a blocker."
           },
           "path": {
             "type": "string",
-            "description": "计划文件路径",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },
-        "required": ["task", "priority"]
+        "required": [
+          "task",
+          "priority"
+        ]
       }
     }
   },
@@ -61,25 +70,27 @@
     "type": "function",
     "function": {
       "name": "schedule_complete",
-      "description": "将指定任务标记为已完成，移动到已完成区域并记录完成时间。",
+      "description": "Move the first matching open task to Done and record a completion date.",
       "parameters": {
         "type": "object",
         "properties": {
           "task_match": {
             "type": "string",
-            "description": "任务文本的前缀或关键词，用于匹配要完成的任务"
+            "description": "A distinctive case-insensitive substring of the task text."
           },
           "summary": {
             "type": "string",
-            "description": "完成情况的简要总结（附加在任务后）"
+            "description": "A brief description of the verified outcome."
           },
           "path": {
             "type": "string",
-            "description": "计划文件路径",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },
-        "required": ["task_match"]
+        "required": [
+          "task_match"
+        ]
       }
     }
   },
@@ -87,34 +98,40 @@
     "type": "function",
     "function": {
       "name": "schedule_update",
-      "description": "更新已有任务的描述、优先级或位置。可用于提升/降低优先级、修改描述、添加备注。",
+      "description": "Edit the text, note, or priority of the first matching open task.",
       "parameters": {
         "type": "object",
         "properties": {
           "task_match": {
             "type": "string",
-            "description": "要更新的任务文本前缀或关键词"
+            "description": "A distinctive case-insensitive substring of the task text."
           },
           "new_priority": {
             "type": "string",
-            "enum": ["P0", "P1", "P2"],
-            "description": "新优先级（留空表示不变）"
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ],
+            "description": "Destination priority section."
           },
           "new_text": {
             "type": "string",
-            "description": "新的任务描述（留空表示不变）"
+            "description": "Replacement task text."
           },
           "new_note": {
             "type": "string",
-            "description": "新的备注（留空表示不变）"
+            "description": "Replacement note."
           },
           "path": {
             "type": "string",
-            "description": "计划文件路径",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },
-        "required": ["task_match"]
+        "required": [
+          "task_match"
+        ]
       }
     }
   },
@@ -122,13 +139,13 @@
     "type": "function",
     "function": {
       "name": "schedule_review",
-      "description": "生成当前计划的进度报告。统计各优先级待办数、完成数，列出下一步建议。",
+      "description": "Summarize the backlog by priority and suggest the next task.",
       "parameters": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "计划文件路径",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },
@@ -140,18 +157,18 @@
     "type": "function",
     "function": {
       "name": "schedule_archive",
-      "description": "将已完成区域中超过指定天数的条目归档到 SCHEDULE_ARCHIVE.md，保持主文件简洁。",
+      "description": "Move dated completions older than the retention period into SCHEDULE_ARCHIVE.md.",
       "parameters": {
         "type": "object",
         "properties": {
           "days": {
             "type": "integer",
-            "description": "已完成超过多少天的任务会被归档，默认 7",
+            "description": "Number of days of completed work to retain.",
             "default": 7
           },
           "path": {
             "type": "string",
-            "description": "计划文件路径",
+            "description": "Project-relative path. Defaults to SCHEDULE.md.",
             "default": "SCHEDULE.md"
           }
         },

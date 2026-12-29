@@ -1,8 +1,4 @@
-"""
-ToolShell 记忆管理器
-===================
-SQLite 基础存储 + 可选 Embedding 向量检索。
-"""
+"""Store project memories and operation logs in SQLite."""
 
 import json
 import sqlite3
@@ -21,13 +17,11 @@ class MemoryManager:
         self.project_id = hashlib.md5(str(self.root).encode()).hexdigest()[:12]
         self.session_id = str(uuid.uuid4())
 
-        # Embedding 配置
         self.embed_url = config.get("QDRANT_EMBED_MODEL_URL", "")
         self.embed_key = config.get("QDRANT_EMBED_MODEL_KEY", "")
         self.embed_model = config.get("QDRANT_EMBED_MODEL_NAME", "")
         self.qdrant_ok = bool(self.embed_url and self.embed_key and self.embed_model)
 
-        # 初始化 SQLite
         db_dir = self.root / ".toolshell"
         db_dir.mkdir(exist_ok=True)
         self.db = sqlite3.connect(str(db_dir / "memory.db"))
@@ -66,7 +60,7 @@ class MemoryManager:
     # ─── Embedding ───────────────────────────────────────────
 
     def get_embedding(self, text: str) -> Optional[List[float]]:
-        """调用嵌入 API 获取向量"""
+        """Return an embedding when the optional endpoint is configured."""
         if not self.qdrant_ok:
             return None
         req = urllib.request.Request(
@@ -84,10 +78,10 @@ class MemoryManager:
         except Exception:
             return None
 
-    # ─── 存储 ────────────────────────────────────────────────
-
-    def store(self, content: str, type: str = "context", importance: float = 0.5) -> int:
-        """存储一条记忆"""
+    def store(
+        self, content: str, type: str = "context", importance: float = 0.5
+    ) -> int:
+        """Persist a memory with the configured retention period."""
         expires = None
         if not self.config.get("MIND", True):
             expires = (datetime.now() + timedelta(hours=24)).isoformat()
@@ -95,25 +89,34 @@ class MemoryManager:
         embedding = self.get_embedding(content)
         embed_json = json.dumps(embedding) if embedding else None
 
-        cursor = self.db.execute("""
+        cursor = self.db.execute(
+            """
             INSERT INTO memories (project_id, session_id, type, content, importance, embedding, expires_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (self.project_id, self.session_id, type, content, importance, embed_json, expires))
+        """,
+            (
+                self.project_id,
+                self.session_id,
+                type,
+                content,
+                importance,
+                embed_json,
+                expires,
+            ),
+        )
         self.db.commit()
         return cursor.lastrowid
 
-    # ─── 召回 ────────────────────────────────────────────────
-
     def recall(self, query: str, limit: int = 5) -> List[Dict]:
-        """混合检索: 关键词 + 向量相似度"""
+        """Rank unexpired project memories by keywords and optional embedding similarity."""
         results = []
 
-        # 关键词检索
         words = query.split()
         if words:
             conditions = " OR ".join(["content LIKE ?"] * len(words))
             params = [f"%{w}%" for w in words]
-            rows = self.db.execute(f"""
+            rows = self.db.execute(
+                f"""
                 SELECT id, type, content, importance, created_at, embedding
                 FROM memories
                 WHERE project_id = ?
@@ -121,40 +124,54 @@ class MemoryManager:
                   AND ({conditions})
                 ORDER BY importance DESC
                 LIMIT ?
-            """, [self.project_id] + params + [limit * 2]).fetchall()
+            """,
+                [self.project_id] + params + [limit * 2],
+            ).fetchall()
             for row in rows:
-                results.append({
-                    "id": row["id"], "type": row["type"],
-                    "content": row["content"], "importance": row["importance"],
-                    "created_at": row["created_at"], "score": float(row["importance"]),
-                    "_emb": row["embedding"],
-                })
+                results.append(
+                    {
+                        "id": row["id"],
+                        "type": row["type"],
+                        "content": row["content"],
+                        "importance": row["importance"],
+                        "created_at": row["created_at"],
+                        "score": float(row["importance"]),
+                        "_emb": row["embedding"],
+                    }
+                )
 
-        # 向量重排
         query_emb = self.get_embedding(query)
         if query_emb:
             for r in results:
                 if r["_emb"]:
                     r["score"] = self._cosine(query_emb, json.loads(r["_emb"]))
 
-            # 补充: 纯语义检索
-            all_rows = self.db.execute("""
+            all_rows = self.db.execute(
+                """
                 SELECT id, type, content, importance, created_at, embedding
                 FROM memories
                 WHERE project_id = ? AND embedding IS NOT NULL
                   AND (expires_at IS NULL OR expires_at > datetime('now'))
-            """, (self.project_id,)).fetchall()
+            """,
+                (self.project_id,),
+            ).fetchall()
             seen = {r["id"] for r in results}
             for row in all_rows:
                 if row["id"] in seen:
                     continue
                 sim = self._cosine(query_emb, json.loads(row["embedding"]))
                 if sim >= 0.6:
-                    results.append({
-                        "id": row["id"], "type": row["type"],
-                        "content": row["content"], "importance": row["importance"],
-                        "created_at": row["created_at"], "score": sim, "_emb": None,
-                    })
+                    results.append(
+                        {
+                            "id": row["id"],
+                            "type": row["type"],
+                            "content": row["content"],
+                            "importance": row["importance"],
+                            "created_at": row["created_at"],
+                            "score": sim,
+                            "_emb": None,
+                        }
+                    )
 
         results.sort(key=lambda x: x.get("score", 0), reverse=True)
         for r in results:
@@ -167,11 +184,12 @@ class MemoryManager:
         nb = sum(x * x for x in b) ** 0.5
         return dot / (na * nb) if na and nb else 0.0
 
-    # ─── 审计日志 ────────────────────────────────────────────
-
     def log_op(self, operation: str, path: str, detail: str, result: str):
-        self.db.execute("""
+        self.db.execute(
+            """
             INSERT INTO file_ops_log (session_id, operation, path, detail, result)
             VALUES (?, ?, ?, ?, ?)
-        """, (self.session_id, operation, path, detail, result))
+        """,
+            (self.session_id, operation, path, detail, result),
+        )
         self.db.commit()

@@ -3,16 +3,31 @@
     "type": "function",
     "function": {
       "name": "toolshell_read",
-      "description": "读取文件内容。支持指定行范围。",
+      "description": "Read a project text file, optionally restricted to a range of lines.",
       "parameters": {
         "type": "object",
         "properties": {
-          "path": {"type": "string", "description": "文件路径(相对于项目根目录)"},
-          "encoding": {"type": "string", "default": "utf-8"},
-          "start_line": {"type": "integer", "description": "起始行号(从1开始)"},
-          "end_line": {"type": "integer", "description": "结束行号"}
+          "path": {
+            "type": "string",
+            "description": "Path relative to the project root."
+          },
+          "encoding": {
+            "type": "string",
+            "default": "utf-8",
+            "description": "Text encoding used to read the file."
+          },
+          "start_line": {
+            "type": "integer",
+            "description": "First line to include, starting at 1."
+          },
+          "end_line": {
+            "type": "integer",
+            "description": "Last line to include, starting at 1."
+          }
         },
-        "required": ["path"]
+        "required": [
+          "path"
+        ]
       }
     }
   },
@@ -20,15 +35,33 @@
     "type": "function",
     "function": {
       "name": "toolshell_write",
-      "description": "写入文件。支持新建、覆盖、追加。自动创建父目录。",
+      "description": "Create, overwrite, or append to a UTF-8 project file.",
       "parameters": {
         "type": "object",
         "properties": {
-          "path": {"type": "string", "description": "目标文件路径"},
-          "content": {"type": "string", "description": "写入内容"},
-          "mode": {"type": "string", "enum": ["create", "overwrite", "append"]}
+          "path": {
+            "type": "string",
+            "description": "Path relative to the project root."
+          },
+          "content": {
+            "type": "string",
+            "description": "Text to write."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "create",
+              "overwrite",
+              "append"
+            ],
+            "description": "Create fails when the file exists. Overwrite replaces its contents. Append adds text at the end."
+          }
         },
-        "required": ["path", "content", "mode"]
+        "required": [
+          "path",
+          "content",
+          "mode"
+        ]
       }
     }
   },
@@ -36,14 +69,23 @@
     "type": "function",
     "function": {
       "name": "toolshell_delete",
-      "description": "删除文件或目录。",
+      "description": "Delete the specified file or directory within the project.",
       "parameters": {
         "type": "object",
         "properties": {
-          "path": {"type": "string", "description": "目标路径"},
-          "recursive": {"type": "boolean", "default": false}
+          "path": {
+            "type": "string",
+            "description": "Path relative to the project root."
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false,
+            "description": "Allow removal of a non-empty directory and all its contents."
+          }
         },
-        "required": ["path"]
+        "required": [
+          "path"
+        ]
       }
     }
   },
@@ -51,16 +93,31 @@
     "type": "function",
     "function": {
       "name": "toolshell_search",
-      "description": "搜索文件。按文件名glob匹配，可选按内容过滤。",
+      "description": "Search the project using a file glob and an optional content expression.",
       "parameters": {
         "type": "object",
         "properties": {
-          "pattern": {"type": "string", "description": "glob模式(如 *.py, **/*.dart)"},
-          "scope": {"type": "string", "description": "搜索目录(默认项目根)"},
-          "content": {"type": "string", "description": "内容正则"},
-          "max_results": {"type": "integer", "default": 20}
+          "pattern": {
+            "type": "string",
+            "description": "Filename glob such as *.py."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Directory to search relative to the project root."
+          },
+          "content": {
+            "type": "string",
+            "description": "Regular expression to match inside text files."
+          },
+          "max_results": {
+            "type": "integer",
+            "default": 20,
+            "description": "Maximum number of matching paths to return."
+          }
         },
-        "required": ["pattern"]
+        "required": [
+          "pattern"
+        ]
       }
     }
   },
@@ -68,15 +125,27 @@
     "type": "function",
     "function": {
       "name": "toolshell_exec",
-      "description": "执行Shell命令。支持 git/flutter/npm/pip/cargo 等任意CLI。",
+      "description": "Run an authorized shell command and return the exit code, output, and truncation flag.",
       "parameters": {
         "type": "object",
         "properties": {
-          "command": {"type": "string", "description": "Shell命令"},
-          "cwd": {"type": "string", "description": "工作目录(相对项目根)"},
-          "timeout": {"type": "integer", "default": 120, "description": "超时秒数"}
+          "command": {
+            "type": "string",
+            "description": "Shell command to run in the selected working directory."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Working directory relative to the project root."
+          },
+          "timeout": {
+            "type": "integer",
+            "default": 120,
+            "description": "Timeout in seconds."
+          }
         },
-        "required": ["command"]
+        "required": [
+          "command"
+        ]
       }
     }
   },
@@ -84,15 +153,35 @@
     "type": "function",
     "function": {
       "name": "toolshell_memory_store",
-      "description": "存储记忆。保存重要决策、事实、上下文、错误教训。",
+      "description": "Store an approved project memory in the local database.",
       "parameters": {
         "type": "object",
         "properties": {
-          "content": {"type": "string", "description": "记忆内容"},
-          "type": {"type": "string", "enum": ["fact", "decision", "context", "error", "outcome"]},
-          "importance": {"type": "number", "description": "0.0~1.0"}
+          "content": {
+            "type": "string",
+            "description": "Project information to remember. Exclude secrets."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "fact",
+              "decision",
+              "context",
+              "error",
+              "outcome"
+            ],
+            "description": "Category of information to remember."
+          },
+          "importance": {
+            "type": "number",
+            "description": "Relative importance from 0 to 1."
+          }
         },
-        "required": ["content", "type", "importance"]
+        "required": [
+          "content",
+          "type",
+          "importance"
+        ]
       }
     }
   },
@@ -100,14 +189,23 @@
     "type": "function",
     "function": {
       "name": "toolshell_memory_recall",
-      "description": "召回相关记忆。根据查询语义检索历史。",
+      "description": "Retrieve relevant project memories by keyword and optional embedding similarity.",
       "parameters": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "检索查询"},
-          "limit": {"type": "integer", "default": 5}
+          "query": {
+            "type": "string",
+            "description": "Project-specific search terms."
+          },
+          "limit": {
+            "type": "integer",
+            "default": 5,
+            "description": "Maximum number of memories to return."
+          }
         },
-        "required": ["query"]
+        "required": [
+          "query"
+        ]
       }
     }
   }

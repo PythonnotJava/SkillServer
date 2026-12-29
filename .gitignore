@@ -1,7 +1,10 @@
 .idea/
-
-.claude
-
+.claude/
 MIGRATION_REPORT.md
-
 memory/
+__pycache__/
+*.py[cod]
+.venv/
+.toolshell/
+.skill_meta.json
+SKILLS/typst-guide-skill/out/
